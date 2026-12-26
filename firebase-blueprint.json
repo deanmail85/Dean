@@ -1,0 +1,400 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public seller/buyer marketplace profile with zero PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "country": {
+          "type": "string",
+          "enum": ["Syria", "Lebanon", "Jordan", "Iraq"]
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "email"]
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "country",
+        "city",
+        "bio",
+        "authProvider",
+        "photoURL",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Private PII and account preferences isolated under users/{userId}/private/info.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "termsAccepted": {
+          "type": "boolean"
+        },
+        "preferredCurrency": {
+          "type": "string",
+          "enum": ["USD", "JOD", "IQD", "SYP", "LBP"]
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["en", "ar"]
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "email"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "termsAccepted",
+        "preferredCurrency",
+        "preferredLanguage",
+        "authProvider",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedListing": {
+      "title": "SavedListing",
+      "description": "User-saved marketplace listing bookmark.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "listingId", "createdAt"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Marketplace item listed for sale across Syria, Lebanon, Jordan, or Iraq.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "priceUsd": {
+          "type": "number"
+        },
+        "negotiable": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "electronics",
+            "furniture",
+            "home",
+            "fashion",
+            "sports",
+            "games",
+            "music",
+            "collectibles",
+            "free"
+          ]
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["new", "like_new", "good", "fair"]
+        },
+        "country": {
+          "type": "string",
+          "enum": ["Syria", "Lebanon", "Jordan", "Iraq"]
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "deliveryAvailable": {
+          "type": "boolean"
+        },
+        "handToHand": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "sold", "archived"]
+        },
+        "imagePreset": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 140000
+        },
+        "photoCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sellerId",
+        "sellerName",
+        "title",
+        "description",
+        "priceUsd",
+        "negotiable",
+        "category",
+        "condition",
+        "country",
+        "city",
+        "deliveryAvailable",
+        "handToHand",
+        "status",
+        "imagePreset",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ListingPhoto": {
+      "title": "ListingPhoto",
+      "description": "Compressed gallery photo attached to a marketplace listing.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 140000
+        },
+        "order": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sellerId", "dataUrl", "order", "createdAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct buyer-to-seller messaging thread about a listing.",
+      "type": "object",
+      "properties": {
+        "buyerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "listingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listingTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "listingPriceUsd": {
+          "type": "number"
+        },
+        "lastMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lastSenderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerLastReadAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sellerLastReadAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "buyerId",
+        "sellerId",
+        "buyerName",
+        "sellerName",
+        "listingId",
+        "listingTitle",
+        "listingPriceUsd",
+        "lastMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a buyer-seller conversation.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["senderId", "senderName", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public seller/buyer profile documents (no PII)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner-only PII and preferences (email, terms consent, currency, language)."
+    },
+    "/users/{userId}/saved/{listingId}": {
+      "schema": { "$ref": "#/entities/SavedListing" },
+      "description": "Owner-only saved listing bookmarks."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Regional marketplace listings."
+    },
+    "/listings/{listingId}/photos/{photoId}": {
+      "schema": { "$ref": "#/entities/ListingPhoto" },
+      "description": "Compressed gallery photos attached to a listing (max 4)."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Participant-only buyer-seller conversation headers."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Participant-only messages under a conversation."
+    }
+  }
+}

@@ -1,0 +1,575 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCountry(country) {
+      return country in ['Syria', 'Lebanon', 'Jordan', 'Iraq'];
+    }
+
+    function isValidCategory(category) {
+      return category in [
+        'electronics',
+        'furniture',
+        'home',
+        'fashion',
+        'sports',
+        'games',
+        'music',
+        'collectibles',
+        'free'
+      ];
+    }
+
+    function isValidCondition(condition) {
+      return condition in ['new', 'like_new', 'good', 'fair'];
+    }
+
+    function isValidCurrency(currency) {
+      return currency in ['USD', 'JOD', 'IQD', 'SYP', 'LBP'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['en', 'ar'];
+    }
+
+    function isValidAuthProvider(provider) {
+      return provider in ['google', 'email'];
+    }
+
+    function isValidListingStatus(status) {
+      return status in ['active', 'sold', 'archived'];
+    }
+
+    function isValidImagePayload(val) {
+      return val is string
+        && val.size() <= 140000
+        && (
+          val == ''
+          || (val.size() >= 20 && val[0:11] == 'data:image/')
+          || (val.size() >= 8 && val[0:8] == 'https://')
+        );
+    }
+
+    // --- Entity Validation Blueprints (Synchronized with firebase-blueprint.json) ---
+
+    function isValidUserPublicProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'country',
+          'city',
+          'bio',
+          'authProvider',
+          'photoURL',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'country',
+          'city',
+          'bio',
+          'authProvider',
+          'photoURL',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80
+        && data.country is string && isValidCountry(data.country)
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.bio is string && data.bio.size() <= 300
+        && data.authProvider is string && isValidAuthProvider(data.authProvider)
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'termsAccepted',
+          'preferredCurrency',
+          'preferredLanguage',
+          'authProvider',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'termsAccepted',
+          'preferredCurrency',
+          'preferredLanguage',
+          'authProvider',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.termsAccepted is bool && data.termsAccepted == true
+        && data.preferredCurrency is string && isValidCurrency(data.preferredCurrency)
+        && data.preferredLanguage is string && isValidLanguage(data.preferredLanguage)
+        && data.authProvider is string && isValidAuthProvider(data.authProvider)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedListing(data, userId, listingId) {
+      return data.keys().hasAll(['uid', 'listingId', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'listingId', 'createdAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.listingId is string && data.listingId == listingId && isValidId(data.listingId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'sellerId',
+          'sellerName',
+          'title',
+          'description',
+          'priceUsd',
+          'negotiable',
+          'category',
+          'condition',
+          'country',
+          'city',
+          'deliveryAvailable',
+          'handToHand',
+          'status',
+          'imagePreset',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sellerId',
+          'sellerName',
+          'title',
+          'description',
+          'priceUsd',
+          'negotiable',
+          'category',
+          'condition',
+          'country',
+          'city',
+          'deliveryAvailable',
+          'handToHand',
+          'status',
+          'imagePreset',
+          'imageUrl',
+          'photoCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.sellerId is string && isValidId(data.sellerId)
+        && data.sellerName is string && data.sellerName.size() >= 2 && data.sellerName.size() <= 80
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 1000
+        && (data.priceUsd is int || data.priceUsd is float) && data.priceUsd >= 0 && data.priceUsd <= 1000000
+        && data.negotiable is bool
+        && data.category is string && isValidCategory(data.category)
+        && data.condition is string && isValidCondition(data.condition)
+        && data.country is string && isValidCountry(data.country)
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.deliveryAvailable is bool
+        && data.handToHand is bool
+        && data.status is string && isValidListingStatus(data.status)
+        && data.imagePreset is string && data.imagePreset.size() <= 80
+        && (!('imageUrl' in data) || isValidImagePayload(data.imageUrl))
+        && (!('photoCount' in data) || (data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 4))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidListingPhoto(data) {
+      return data.keys().hasAll(['sellerId', 'dataUrl', 'order', 'createdAt'])
+        && data.keys().hasOnly(['sellerId', 'dataUrl', 'order', 'createdAt'])
+        && data.sellerId is string && data.sellerId == request.auth.uid && isValidId(data.sellerId)
+        && data.dataUrl is string && data.dataUrl.size() >= 20 && data.dataUrl.size() <= 140000
+        && data.dataUrl[0:11] == 'data:image/'
+        && data.order is int && data.order >= 0 && data.order <= 3
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return data.keys().hasAll([
+          'buyerId',
+          'sellerId',
+          'buyerName',
+          'sellerName',
+          'listingId',
+          'listingTitle',
+          'listingPriceUsd',
+          'lastMessage',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'buyerId',
+          'sellerId',
+          'buyerName',
+          'sellerName',
+          'listingId',
+          'listingTitle',
+          'listingPriceUsd',
+          'lastMessage',
+          'lastSenderId',
+          'buyerLastReadAt',
+          'sellerLastReadAt',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.buyerId is string && isValidId(data.buyerId)
+        && data.sellerId is string && isValidId(data.sellerId)
+        && data.buyerName is string && data.buyerName.size() >= 2 && data.buyerName.size() <= 80
+        && data.sellerName is string && data.sellerName.size() >= 2 && data.sellerName.size() <= 80
+        && data.listingId is string && isValidId(data.listingId)
+        && data.listingTitle is string && data.listingTitle.size() >= 2 && data.listingTitle.size() <= 120
+        && (data.listingPriceUsd is int || data.listingPriceUsd is float) && data.listingPriceUsd >= 0 && data.listingPriceUsd <= 1000000
+        && data.lastMessage is string && data.lastMessage.size() <= 500
+        && (!('lastSenderId' in data) || (data.lastSenderId is string && isValidId(data.lastSenderId)))
+        && (!('buyerLastReadAt' in data) || data.buyerLastReadAt is timestamp)
+        && (!('sellerLastReadAt' in data) || data.sellerLastReadAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'text', 'createdAt'])
+        && data.senderId is string && data.senderId == request.auth.uid && isValidId(data.senderId)
+        && data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 80
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Users (Split Public Profile / Private PII)
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().authProvider == existing().authProvider
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'country',
+          'city',
+          'bio',
+          'photoURL',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Private PII subcollection (owner-only read/write)
+      match /private/{docId} {
+        allow get: if isOwner(userId) && isValidId(userId) && docId == 'info';
+        allow list: if false;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().authProvider == existing().authProvider
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'email',
+            'termsAccepted',
+            'preferredCurrency',
+            'preferredLanguage',
+            'updatedAt'
+          ]);
+
+        allow delete: if false;
+      }
+
+      // Saved listing bookmarks (owner-only)
+      match /saved/{listingId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(listingId);
+        allow list: if isOwner(userId) && isValidId(userId) && existing().uid == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(listingId)
+          && isValidSavedListing(incoming(), userId, listingId)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(listingId);
+      }
+    }
+
+    // 2. Marketplace Listings & Gallery Photos
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId)
+        && (existing().status == 'active' || (isSignedIn() && existing().sellerId == request.auth.uid));
+
+      allow list: if existing().status == 'active'
+        || (isSignedIn() && existing().sellerId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().sellerId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && existing().sellerId == request.auth.uid
+        && existing().status != 'archived'
+        && incoming().sellerId == existing().sellerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Edit active listing details and photos
+          (existing().status == 'active'
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'description',
+              'priceUsd',
+              'negotiable',
+              'category',
+              'condition',
+              'country',
+              'city',
+              'deliveryAvailable',
+              'handToHand',
+              'imagePreset',
+              'imageUrl',
+              'photoCount',
+              'updatedAt'
+            ]))
+          ||
+          // Action: Mark active listing as sold
+          (existing().status == 'active'
+            && incoming().status == 'sold'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ]))
+          ||
+          // Action: Relist a sold listing back to active
+          (existing().status == 'sold'
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ]))
+          ||
+          // Action: Archive listing permanently (terminal state)
+          (incoming().status == 'archived'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if isSignedIn()
+        && isValidId(listingId)
+        && existing().sellerId == request.auth.uid;
+
+      // Compressed gallery photos (Master Gate Relational Sync)
+      match /photos/{photoId} {
+        function parentListing() {
+          return get(/databases/$(database)/documents/listings/$(listingId)).data;
+        }
+
+        function parentListingAfter() {
+          return getAfter(/databases/$(database)/documents/listings/$(listingId)).data;
+        }
+
+        allow get: if isValidId(listingId)
+          && isValidId(photoId)
+          && exists(/databases/$(database)/documents/listings/$(listingId))
+          && (parentListing().status == 'active'
+            || (isSignedIn() && parentListing().sellerId == request.auth.uid));
+
+        allow list: if isValidId(listingId)
+          && exists(/databases/$(database)/documents/listings/$(listingId))
+          && (parentListing().status == 'active'
+            || (isSignedIn() && parentListing().sellerId == request.auth.uid));
+
+        allow create: if isSignedIn()
+          && isValidId(listingId)
+          && isValidId(photoId)
+          && isValidListingPhoto(incoming())
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/listings/$(listingId))
+          && parentListingAfter().sellerId == request.auth.uid;
+
+        allow update: if false;
+
+        allow delete: if isSignedIn()
+          && isValidId(listingId)
+          && isValidId(photoId)
+          && exists(/databases/$(database)/documents/listings/$(listingId))
+          && parentListing().sellerId == request.auth.uid;
+      }
+    }
+
+    // 3. Conversations & Messages (Master Gate Relational Sync)
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn()
+        && isValidId(conversationId)
+        && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && incoming().buyerId == request.auth.uid
+        && (!('lastSenderId' in incoming()) || incoming().lastSenderId == request.auth.uid)
+        && (!('buyerLastReadAt' in incoming()) || incoming().buyerLastReadAt == request.time)
+        && !('sellerLastReadAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid)
+        && incoming().buyerId == existing().buyerId
+        && incoming().sellerId == existing().sellerId
+        && incoming().listingId == existing().listingId
+        && incoming().createdAt == existing().createdAt
+        && (
+          // Action: Buyer sends a new message
+          (existing().buyerId == request.auth.uid
+            && incoming().updatedAt == request.time
+            && incoming().lastSenderId == request.auth.uid
+            && incoming().buyerLastReadAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessage',
+              'lastSenderId',
+              'buyerLastReadAt',
+              'updatedAt'
+            ]))
+          ||
+          // Action: Seller sends a new message
+          (existing().sellerId == request.auth.uid
+            && incoming().updatedAt == request.time
+            && incoming().lastSenderId == request.auth.uid
+            && incoming().sellerLastReadAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'lastMessage',
+              'lastSenderId',
+              'sellerLastReadAt',
+              'updatedAt'
+            ]))
+          ||
+          // Action: Buyer marks conversation as read
+          (existing().buyerId == request.auth.uid
+            && incoming().updatedAt == existing().updatedAt
+            && incoming().buyerLastReadAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'buyerLastReadAt'
+            ]))
+          ||
+          // Action: Seller marks conversation as read
+          (existing().sellerId == request.auth.uid
+            && incoming().updatedAt == existing().updatedAt
+            && incoming().sellerLastReadAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'sellerLastReadAt'
+            ]))
+        );
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function parentConversation() {
+          return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
+        }
+
+        function parentConversationAfter() {
+          return getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data;
+        }
+
+        function isConversationParticipant() {
+          return isSignedIn()
+            && exists(/databases/$(database)/documents/conversations/$(conversationId))
+            && (parentConversation().buyerId == request.auth.uid
+              || parentConversation().sellerId == request.auth.uid);
+        }
+
+        function isConversationParticipantAfter() {
+          return isSignedIn()
+            && existsAfter(/databases/$(database)/documents/conversations/$(conversationId))
+            && (parentConversationAfter().buyerId == request.auth.uid
+              || parentConversationAfter().sellerId == request.auth.uid);
+        }
+
+        allow get: if isValidId(conversationId) && isValidId(messageId) && isConversationParticipant();
+        allow list: if isValidId(conversationId) && isConversationParticipant();
+
+        allow create: if isSignedIn()
+          && isValidId(conversationId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().createdAt == request.time
+          && isConversationParticipantAfter();
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

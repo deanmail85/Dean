@@ -1,0 +1,6 @@
+{
+  "name": "MinEedLaEed",
+  "description": "Hand-to-hand & delivery marketplace across Syria, Lebanon, Jordan, and Iraq with Google and Email account sign-up connected to Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
